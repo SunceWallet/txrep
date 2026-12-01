@@ -1,6 +1,6 @@
 // tslint:disable:no-expression-statement
 import test from 'ava';
-import { Networks } from '@stellar/stellar-sdk';
+import { Networks, Transaction, xdr } from '@stellar/stellar-sdk';
 import { parseLine, toTransaction } from './txrepToTx';
 
 import { readFileSync } from 'fs';
@@ -12,8 +12,24 @@ tests.forEach(testCase => {
   const tc = testCase.skip ? test.skip : test;
   tc(testCase.description, t => {
     const tx = toTransaction(testCase.txrep, Networks.TESTNET);
-    const actualXdr = tx.toXDR() as string;
-    t.is(actualXdr, testCase.xdr);
+    const fixture = new Transaction(testCase.xdr, Networks.TESTNET);
+    const actualEnvelopeType = tx.toEnvelope().switch();
+    const fixtureEnvelopeType = fixture.toEnvelope().switch();
+
+    if (
+      fixtureEnvelopeType === xdr.EnvelopeType.envelopeTypeTxV0() &&
+      actualEnvelopeType === xdr.EnvelopeType.envelopeTypeTx()
+    ) {
+      // The builder wraps the same signing payload in a V1 envelope.
+      t.deepEqual(tx.hash(), fixture.hash(), 'Transaction hash');
+      t.deepEqual(
+        tx.signatures.map(signature => signature.toXDR()),
+        fixture.signatures.map(signature => signature.toXDR()),
+        'Decorated signatures'
+      );
+    } else {
+      t.is(tx.toXDR(), testCase.xdr);
+    }
   });
 });
 
