@@ -20,12 +20,13 @@ export function toTransaction(
   networkPassphrase?: string
 ): Transaction {
   const obj: any = toObj(txrep);
+  const fee = toFee(obj.tx.fee);
   const account = new Account(obj.tx.sourceAccount, obj.tx.seqNum);
   // hack - build() will increment the sequence number so we have to decrement it first
   (account as any).sequence = (account as any).sequence.plus(-1);
   const opts = {
     memo: toMemo(obj.tx.memo),
-    fee: toFee(obj.tx.fee),
+    fee: '0',
     timebounds: toTimebounds(obj.tx.timeBounds),
     networkPassphrase
   };
@@ -39,7 +40,10 @@ export function toTransaction(
     builder.addOperation(toOperation(operation));
   }
 
-  const transaction = builder.build();
+  // TransactionBuilder takes a per-operation fee. Txrep supplies the total.
+  const envelope = builder.build().toEnvelope();
+  envelope.v1().tx().fee(fee);
+  const transaction = new Transaction(envelope, networkPassphrase);
 
   if (obj.signatures) {
     for (const signature of obj.signatures) {
@@ -150,8 +154,11 @@ function parseValue(value: string) {
   return value;
 }
 
-function toFee(value: string): string {
-  return value;
+function toFee(value: unknown): number {
+  if (typeof value !== 'string' || !/^\d+$/.test(value) || Number(value) > 0xffffffff) {
+    throw new Error('Invalid total transaction fee');
+  }
+  return Number(value);
 }
 
 function toOperation({ sourceAccount, body }) {
