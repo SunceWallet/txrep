@@ -1,4 +1,4 @@
-# @stellarguard/txrep
+# @suncewallet/txrep
 
 [![Latest Version](https://img.shields.io/npm/v/@stellarguard/txrep.svg)](https://img.shields.io/npm/v/@stellarguard/txrep.svg)
 [![NodeJS Support](https://img.shields.io/node/v/@stellarguard/txrep.svg)](https://img.shields.io/node/v/@stellarguard/txrep.svg)
@@ -8,9 +8,9 @@ A TypeScript/JavaScript implementation of [SEP-0011](https://github.com/stellar/
 ## Installation
 
 ```bash
-npm install @stellarguard/txrep --save
+npm install @suncewallet/txrep --save
 # or
-yarn add @stellarguard/txrep
+yarn add @suncewallet/txrep
 ```
 
 ## Examples
@@ -20,7 +20,7 @@ yarn add @stellarguard/txrep
 ### Converting a Transaction to Txrep
 
 ```js
-import { toTxrep } from '@stellarguard/txrep';
+import { toTxrep } from '@suncewallet/txrep';
 import { Transaction, Networks } from '@stellar/stellar-sdk';
 
 const xdr = 'AAAAACsWS5BDhC5BjpKQtznHFJ3CkU6+XtWopW+t+Q9KoH7QAAAAZAClKY0AAAABAAAAAQAAAABbicmAAAAAAF1q/QAAAAABAAAAFkVuam95IHRoaXMgdHJhbnNhY3Rpb24AAAAAAAEAAAAAAAAAAQAAAABAXzbt2M8i77+AcrmFtqTAFVHDTdOME3rI1A1ALNH3tAAAAAFVU0QAAAAAADJSVDIhkp9uz61Ra68rs3ScZIIgjT8ajX8Kkdc1be0LAAAAABfXk6AAAAAAAAAAAUqgftAAAABA3vtPH60cJ5MntVrxhP3N33P096jLQOflNKcdc6BRJLo2nbem0xtHyv0RhZIkaoV15sJJq5TsN2je22KSIhzlDA=='
@@ -33,7 +33,7 @@ const txrep = toTxrep(tx);
 ### Creating and signing a transaction URI
 
 ```js
-import { toTransaction } from '@stellarguard/txrep';
+import { toTransaction } from '@suncewallet/txrep';
 import { Networks } from '@stellar/stellar-sdk';
 
 const txrep = `
