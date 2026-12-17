@@ -1,7 +1,7 @@
 // tslint:disable:no-expression-statement
 import test from 'ava';
 import { Networks, Transaction, xdr } from '@stellar/stellar-sdk';
-import { parseLine, toTransaction } from './txrepToTx';
+import { parseLine, toObj, toTransaction } from './txrepToTx';
 
 import { readFileSync } from 'fs';
 import yaml from 'js-yaml';
@@ -73,4 +73,16 @@ test('parseLine string with escapes ', t => {
   t.is(path, 'tx.memo.text');
   t.is(value, 'Enjoy \\ \\" this transaction');
   t.is('this is " a comment', comment);
+});
+
+test('toObj rejects prototype paths', t => {
+  for (const path of [
+    'tx.__proto__.polluted',
+    '__proto__.polluted',
+    'tx.constructor.prototype.polluted',
+    'tx.operations[0].__proto__.polluted'
+  ]) {
+    t.throws(() => toObj(`${path}: yes`), /Invalid txrep path/);
+  }
+  t.is(({} as any).polluted, undefined);
 });

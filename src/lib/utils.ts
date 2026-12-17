@@ -55,6 +55,14 @@ export function set(obj: object, path: string | [] | any, value: any) {
   if (Object(obj) !== obj) return obj; // When obj is not an object
   // If not yet an array, get the keys from the string-path
   if (!Array.isArray(path)) path = path.toString().match(/[^.[\]]+/g) || [];
+  // txrep can come from untrusted input (SEP-7 `replace`), so never walk into prototypes
+  if (
+    path.some(key =>
+      ['__proto__', 'constructor', 'prototype'].includes(String(key))
+    )
+  ) {
+    throw new Error(`Invalid txrep path: ${path.join('.')}`);
+  }
   path.slice(0, -1).reduce(
     (
       a,
