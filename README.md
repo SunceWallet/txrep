@@ -30,8 +30,6 @@ const txrep = toTxrep(tx);
 
 ### Converting Txrep to Transaction
 
-### Creating and signing a transaction URI
-
 ```js
 import { toTransaction } from '@suncewallet/txrep';
 import { Networks } from '@stellar/stellar-sdk';
