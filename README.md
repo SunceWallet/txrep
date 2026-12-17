@@ -58,6 +58,8 @@ signatures[0].signature: defb4f1fad1c279327b55af184fdcddf73f4f7a8cb40e7e534a71d7
 const tx = toTransaction(txrep, Networks.TESTNET);
 ```
 
+`tx.fee` is the total fee for the whole transaction, as in SEP-0011, not a per-operation fee. It must be a whole number of stroops that fits in a uint32; anything else throws `Invalid total transaction fee`.
+
 ## Contributing
 
 Want to contribute? Consider adding additional test cases to [tests.yaml](./tests.yaml).

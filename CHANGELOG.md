@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 2.0.0 (@suncewallet/txrep, 2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* `toTransaction` writes `tx.fee` to the envelope as the total transaction fee. It was previously passed to `TransactionBuilder` as a per-operation fee and multiplied by the operation count. Fees that are not whole numbers in the uint32 range are rejected. ([11c1703](https://github.com/SunceWallet/txrep/commit/11c1703))
+
+
+
 ## [2.0.0](https://github.com/stellarguard/txrep/compare/v1.0.7...v2.0.0) (2020-05-18)
 
 
