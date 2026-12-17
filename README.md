@@ -28,6 +28,8 @@ const tx = new Transaction(xdr, Networks.TESTNET);
 const txrep = toTxrep(tx);
 ```
 
+`toTxrep` also accepts a `FeeBumpTransaction`, but writes only its signatures, not the fee-bump envelope or the inner transaction. `toTransaction` always returns a plain `Transaction`.
+
 ### Converting Txrep to Transaction
 
 ```js
