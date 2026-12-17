@@ -59,11 +59,7 @@ function addMemo(memo: Memo, lines: string[]) {
       return;
     case 'text':
       addLine('tx.memo.type', 'MEMO_TEXT', lines);
-      addLine(
-        'tx.memo.text',
-        JSON.stringify(memo.value.toString('utf-8')),
-        lines
-      );
+      addLine('tx.memo.text', toTxrepString(memo.value), lines);
       return;
     case 'id':
       addLine('tx.memo.type', 'MEMO_ID', lines);
@@ -234,7 +230,7 @@ function addSetOptionsOp(
   addBodyLine('lowThreshold', operation.lowThreshold, true);
   addBodyLine('medThreshold', operation.medThreshold, true);
   addBodyLine('highThreshold', operation.highThreshold, true);
-  addBodyLine('homeDomain', toString(operation.homeDomain), true);
+  addBodyLine('homeDomain', toTxrepString(operation.homeDomain), true);
   addSigner(operation.signer, addBodyLine);
 }
 
@@ -298,7 +294,7 @@ function addManageDataOp(
   operation: Operation.ManageData,
   addBodyLine: LineAdder
 ) {
-  addBodyLine('dataName', toString(operation.name));
+  addBodyLine('dataName', toTxrepString(operation.name));
   addBodyLine('dataValue._present', !!operation.value);
   if (operation.value) {
     addBodyLine('dataValue', toOpaque(operation.value));
@@ -358,8 +354,32 @@ function toAmount(amount: string) {
   return new BigNumber(amount).times(10000000);
 }
 
-function toString(value: string) {
-  return JSON.stringify(value);
+// SEP-11 string literal. Valid UTF-8 stays readable; control bytes, and every
+// non-ASCII byte of invalid UTF-8, become `\xHH` so the bytes survive a round trip.
+export function toTxrepString(value: string | Buffer) {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  const bytes = Buffer.from(value as any);
+  const text = bytes.toString('utf8');
+  const isUtf8 = Buffer.from(text, 'utf8').equals(bytes);
+  const chars = isUtf8
+    ? Array.from(text)
+    : Array.from(bytes, byte => String.fromCharCode(byte));
+  const escaped = chars.map(char => {
+    const code = char.codePointAt(0);
+    if (char === '"' || char === '\\') {
+      return '\\' + char;
+    }
+    if (char === '\n') {
+      return '\\n';
+    }
+    if (code < 0x20 || code === 0x7f || (!isUtf8 && code > 0x7e)) {
+      return '\\x' + code.toString(16).padStart(2, '0');
+    }
+    return char;
+  });
+  return `"${escaped.join('')}"`;
 }
 
 function toOpaque(value: string | Buffer) {

@@ -80,7 +80,11 @@ function isMetaAttribute(path: string): boolean {
 
 export function parseLine(line: string) {
   const [path, remainingLine] = getPath(line);
-  const [value, comment] = getValue(remainingLine);
+  if (remainingLine[0] === '"') {
+    const [value, comment] = getStringValue(remainingLine);
+    return { path, value, comment };
+  }
+  const [value, comment] = getNonStringValue(remainingLine);
   return { path, value: parseValue(value), comment };
 }
 
@@ -91,41 +95,42 @@ function getPath(line: string) {
   return [path, rest];
 }
 
-function getValue(line: string) {
-  if (line[0] === '"') {
-    return getStringValue(line);
-  } else {
-    return getNonStringValue(line);
-  }
-}
-
-function getStringValue(line: string) {
-  let value = '"';
-  let inEscapeSequence = false;
+// SEP-11 strings: `\xHH` is a raw byte, `\n` a newline, `\` escapes anything else.
+// Returns a string, or a Buffer when the bytes are not valid UTF-8.
+function getStringValue(line: string): [string | Buffer, string] {
+  const chunks: Buffer[] = [];
+  let text = '';
   let i = 1;
-  for (; i < line.length; ++i) {
-    const char = line[i];
-    if (inEscapeSequence) {
-      // newline
-      if (char === 'n') {
-        value += '\n';
-      } else {
-        value += char;
+  for (; i < line.length && line[i] !== '"'; ++i) {
+    if (line[i] !== '\\') {
+      text += line[i];
+      continue;
+    }
+    const next = line[++i];
+    if (next === 'x') {
+      const hex = line.slice(i + 1, i + 3);
+      if (!/^[0-9a-fA-F]{2}$/.test(hex)) {
+        throw new Error(`Invalid hex escape in string: ${line}`);
       }
-
-      inEscapeSequence = false;
-    } else if (char === '\\') {
-      inEscapeSequence = true;
-    } else if (char === '"') {
-      // end of string
-      value += char;
+      chunks.push(Buffer.from(text, 'utf8'), Buffer.from(hex, 'hex'));
+      text = '';
+      i += 2;
+    } else if (next === undefined) {
       break;
     } else {
-      value += char;
+      text += next === 'n' ? '\n' : next;
     }
   }
-
-  return [value.trim(), line.slice(i + 1).trim()];
+  if (line[i] !== '"') {
+    throw new Error(`Unterminated string: ${line}`);
+  }
+  chunks.push(Buffer.from(text, 'utf8'));
+  const bytes = Buffer.concat(chunks);
+  const value = bytes.toString('utf8');
+  return [
+    Buffer.from(value, 'utf8').equals(bytes) ? value : bytes,
+    line.slice(i + 1).trim()
+  ];
 }
 
 function getNonStringValue(line: string) {
@@ -140,10 +145,6 @@ function getNonStringValue(line: string) {
 }
 
 function parseValue(value: string) {
-  if (value.startsWith('"') && value.endsWith('"')) {
-    return value.slice(1, -1);
-  }
-
   if (value === 'true') {
     return true;
   }
