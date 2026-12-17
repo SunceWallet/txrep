@@ -9,6 +9,7 @@ import {
   TimeoutInfinite,
   Transaction,
   TransactionBuilder,
+  TrustLineFlag,
   xdr
 } from '@stellar/stellar-sdk';
 
@@ -395,17 +396,28 @@ function toChangeTrust(op: ChangeTrustOp, source: string) {
 type AllowTrustOp = {
   trustor: string;
   asset: string;
-  authorize: boolean | number | undefined;
+  authorize: boolean | string | undefined;
 };
 
 function toAllowTrust(op: AllowTrustOp, source: string) {
   const { trustor, asset, authorize } = op;
   return Operation.allowTrust({
     trustor,
-    authorize: Boolean(authorize),
+    authorize: toAuthorize(authorize),
     assetCode: asset,
     source
   });
+}
+
+// SEP-11 writes the TrustLineFlags number: 0 revoke, 1 authorize, 2 maintain liabilities.
+function toAuthorize(value: boolean | string | undefined): TrustLineFlag {
+  if (typeof value === 'boolean') {
+    return value ? 1 : 0;
+  }
+  if (value === '0' || value === '1' || value === '2') {
+    return Number(value) as TrustLineFlag;
+  }
+  throw new Error('Invalid allowTrust authorize value');
 }
 
 type AccountMergeOp = {
