@@ -274,7 +274,23 @@ function addChangeTrustOp(
   operation: Operation.ChangeTrust,
   addBodyLine: LineAdder
 ) {
-  addBodyLine('line', toAsset(operation.line));
+  const line = operation.line;
+  if (line instanceof LiquidityPoolAsset) {
+    // ChangeTrustAsset is not one of SEP-11's special cases, so it uses the XDR field names
+    addBodyLine('line.type', 'ASSET_TYPE_POOL_SHARE');
+    addBodyLine('line.liquidityPool.type', 'LIQUIDITY_POOL_CONSTANT_PRODUCT');
+    addBodyLine(
+      'line.liquidityPool.constantProduct.assetA',
+      toAsset(line.assetA)
+    );
+    addBodyLine(
+      'line.liquidityPool.constantProduct.assetB',
+      toAsset(line.assetB)
+    );
+    addBodyLine('line.liquidityPool.constantProduct.fee', line.fee);
+  } else {
+    addBodyLine('line', toAsset(line));
+  }
   if (operation.limit) {
     addBodyLine('limit', toAmount(operation.limit));
   }
@@ -343,13 +359,7 @@ function addSignature(
   addLine(`${prefix}.signature`, toOpaque(signature.signature()), lines);
 }
 
-function toAsset(assetOrPool: Asset | LiquidityPoolAsset) {
-  let asset
-  if (!!(assetOrPool as LiquidityPoolAsset).assetA) {
-    asset = (assetOrPool as LiquidityPoolAsset).assetA
-  } else {
-    asset = assetOrPool
-  }
+function toAsset(asset: Asset) {
   if (asset.isNative()) {
     return 'XLM';
   }

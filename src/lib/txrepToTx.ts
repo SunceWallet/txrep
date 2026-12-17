@@ -2,6 +2,7 @@ import {
   Account,
   Asset,
   AuthFlag,
+  LiquidityPoolAsset,
   Memo,
   Operation,
   SignerOptions,
@@ -389,17 +390,38 @@ function toSetOptions(op: SetOptionsOp = {}, source: string) {
 }
 
 type ChangeTrustOp = {
-  line: string;
+  line: string | PoolShareLine;
   limit: string | undefined;
+};
+
+type PoolShareLine = {
+  type: string;
+  liquidityPool: {
+    type: string;
+    constantProduct: { assetA: string; assetB: string; fee: string };
+  };
 };
 
 function toChangeTrust(op: ChangeTrustOp, source: string) {
   const { line, limit } = op;
   return Operation.changeTrust({
-    asset: toAsset(line),
+    asset: typeof line === 'string' ? toAsset(line) : toPoolShare(line),
     limit: limit && toAmount(limit),
     source
   });
+}
+
+function toPoolShare(line: PoolShareLine): LiquidityPoolAsset {
+  const pool = line.liquidityPool;
+  if (
+    line.type !== 'ASSET_TYPE_POOL_SHARE' ||
+    !pool ||
+    pool.type !== 'LIQUIDITY_POOL_CONSTANT_PRODUCT'
+  ) {
+    throw new Error('Unsupported changeTrust line');
+  }
+  const { assetA, assetB, fee } = pool.constantProduct;
+  return new LiquidityPoolAsset(toAsset(assetA), toAsset(assetB), Number(fee));
 }
 
 type AllowTrustOp = {

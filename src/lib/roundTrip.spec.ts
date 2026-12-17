@@ -4,6 +4,7 @@ import {
   Account,
   Asset,
   Keypair,
+  LiquidityPoolAsset,
   Memo,
   Networks,
   Operation,
@@ -102,4 +103,22 @@ test('unknown signer key type is rejected', t => {
     ])
   ).replace(/signer\.key: G\w+/, 'signer.key: MAAAA');
   t.throws(() => toTransaction(txrep, Networks.TESTNET), /Unsupported signer/);
+});
+
+test('liquidity pool share trustline survives a round trip', t => {
+  const usd = new Asset('USD', Keypair.random().publicKey());
+  const pool = new LiquidityPoolAsset(Asset.native(), usd, 30);
+  const txrep = roundTrip(
+    t,
+    build([
+      Operation.changeTrust({ asset: pool }),
+      Operation.changeTrust({ asset: pool, limit: '0' })
+    ])
+  );
+  t.true(
+    txrep.includes(
+      `changeTrustOp.line.liquidityPool.constantProduct.assetB: USD:${usd.issuer}`
+    )
+  );
+  t.false(/changeTrustOp\.line: /.test(txrep));
 });
