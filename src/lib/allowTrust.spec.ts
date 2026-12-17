@@ -5,6 +5,7 @@ import {
   Keypair,
   Networks,
   Operation,
+  Transaction,
   TransactionBuilder,
   TrustLineFlag
 } from '@stellar/stellar-sdk';
@@ -25,7 +26,10 @@ test('allowTrust authorize survives a txrep round trip', t => {
       .setTimeout(0)
       .build();
     const back = toTransaction(toTxrep(tx), Networks.TESTNET);
-    t.is((back.operations[0] as Operation.AllowTrust).authorize, authorize);
+    t.is(
+      ((back as Transaction).operations[0] as Operation.AllowTrust).authorize,
+      authorize
+    );
   }
 });
 

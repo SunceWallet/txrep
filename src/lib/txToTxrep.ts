@@ -19,16 +19,29 @@ type LineAdder = (k: string, v: any, optional?: boolean) => void;
 export function toTxrep(transaction: Transaction | FeeBumpTransaction) {
   const lines = [];
 
-  if (transaction instanceof Transaction) {
-    addLine('tx.sourceAccount', transaction.source, lines);
-    addLine('tx.fee', transaction.fee, lines);
-    addLine('tx.seqNum', transaction.sequence, lines);
-    addPreconditions(transaction, lines);
-    addMemo(transaction.memo, lines);
-    addOperations(transaction.operations, lines);
-    addLine('tx.ext.v', 0, lines);
+  if (transaction instanceof FeeBumpTransaction) {
+    addLine('type', 'ENVELOPE_TYPE_TX_FEE_BUMP', lines);
+    addLine('feeBump.tx.feeSource', transaction.feeSource, lines);
+    addLine('feeBump.tx.fee', transaction.fee, lines);
+    addLine('feeBump.tx.innerTx.type', 'ENVELOPE_TYPE_TX', lines);
+    // SEP-11 drops the `v1` selector, so the inner envelope nests as-is
+    toTxrep(transaction.innerTransaction)
+      .split('\n')
+      .forEach(line => lines.push(`feeBump.tx.innerTx.${line}`));
+    addLine('feeBump.tx.ext.v', 0, lines);
+    const signatureLines = [];
+    addSignatures(transaction.signatures, signatureLines);
+    signatureLines.forEach(line => lines.push(`feeBump.${line}`));
+    return lines.join('\n');
   }
 
+  addLine('tx.sourceAccount', transaction.source, lines);
+  addLine('tx.fee', transaction.fee, lines);
+  addLine('tx.seqNum', transaction.sequence, lines);
+  addPreconditions(transaction, lines);
+  addMemo(transaction.memo, lines);
+  addOperations(transaction.operations, lines);
+  addLine('tx.ext.v', 0, lines);
   addSignatures(transaction.signatures, lines);
 
   return lines.join('\n');

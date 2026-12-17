@@ -2,6 +2,8 @@ import {
   Account,
   Asset,
   AuthFlag,
+  decodeAddressToMuxedAccount,
+  FeeBumpTransaction,
   LiquidityPoolAsset,
   Memo,
   Operation,
@@ -21,8 +23,44 @@ import { set } from './utils';
 export function toTransaction(
   txrep: string,
   networkPassphrase?: string
-): Transaction {
+): Transaction | FeeBumpTransaction {
   const obj: any = toObj(txrep);
+  return obj.type === 'ENVELOPE_TYPE_TX_FEE_BUMP'
+    ? toFeeBumpTransaction(obj.feeBump, networkPassphrase)
+    : toV1Transaction(obj, networkPassphrase);
+}
+
+function toFeeBumpTransaction(
+  feeBump: any,
+  networkPassphrase?: string
+): FeeBumpTransaction {
+  const { feeSource, fee, innerTx } = feeBump.tx;
+  if (innerTx.type !== undefined && innerTx.type !== 'ENVELOPE_TYPE_TX') {
+    throw new Error(`Unsupported inner transaction type: ${innerTx.type}`);
+  }
+  if (typeof fee !== 'string' || !/^\d+$/.test(fee)) {
+    throw new Error('Invalid fee-bump fee');
+  }
+  const inner = toV1Transaction(innerTx, networkPassphrase);
+  const envelope = xdr.TransactionEnvelope.envelopeTypeTxFeeBump(
+    new xdr.FeeBumpTransactionEnvelope({
+      tx: new xdr.FeeBumpTransaction({
+        feeSource: decodeAddressToMuxedAccount(feeSource, true),
+        fee: xdr.Int64.fromString(fee),
+        innerTx: xdr.FeeBumpTransactionInnerTx.envelopeTypeTx(
+          inner.toEnvelope().v1()
+        ),
+        // same as TransactionBuilder.buildFeeBumpTransaction; the typings omit this constructor
+        ext: new (xdr.FeeBumpTransactionExt as any)(0)
+      }),
+      signatures: (feeBump.signatures || []).map(toSignature)
+    })
+  );
+  return new FeeBumpTransaction(envelope, networkPassphrase);
+}
+
+// obj holds `tx` and `signatures`, at the top level or inside a fee bump
+function toV1Transaction(obj: any, networkPassphrase?: string): Transaction {
   const fee = toFee(obj.tx.fee);
   const account = new Account(obj.tx.sourceAccount, obj.tx.seqNum);
   // hack - build() will increment the sequence number so we have to decrement it first

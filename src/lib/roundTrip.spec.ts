@@ -3,6 +3,7 @@ import test from 'ava';
 import {
   Account,
   Asset,
+  FeeBumpTransaction,
   Keypair,
   LiquidityPoolAsset,
   Memo,
@@ -35,7 +36,7 @@ function build(
 }
 
 // toTransaction(toTxrep(tx)) must give back the exact same envelope.
-function roundTrip(t, tx: Transaction) {
+function roundTrip(t, tx: Transaction | FeeBumpTransaction) {
   const txrep = toTxrep(tx);
   t.is(toTransaction(txrep, Networks.TESTNET).toXDR(), tx.toXDR(), txrep);
   return txrep;
@@ -166,4 +167,27 @@ test('time bounds keep the legacy txrep form', t => {
   const txrep = roundTrip(t, build([bump()]));
   t.true(txrep.includes('tx.timeBounds._present: true'));
   t.false(txrep.includes('tx.cond'));
+});
+
+test('fee-bump transaction survives a round trip', t => {
+  const innerSigner = Keypair.random();
+  const feeSource = Keypair.random();
+  const inner = build([bump()], { memo: Memo.text('inner') });
+  inner.sign(innerSigner);
+  const feeBump = TransactionBuilder.buildFeeBumpTransaction(
+    feeSource.publicKey(),
+    '500',
+    inner,
+    Networks.TESTNET
+  );
+  feeBump.sign(feeSource);
+
+  const txrep = roundTrip(t, feeBump);
+  t.true(txrep.startsWith('type: ENVELOPE_TYPE_TX_FEE_BUMP'));
+  t.true(txrep.includes(`feeBump.tx.feeSource: ${feeSource.publicKey()}`));
+  t.true(txrep.includes('feeBump.tx.fee: 1000'));
+  t.true(txrep.includes('feeBump.tx.innerTx.tx.memo.text: "inner"'));
+  t.true(txrep.includes('feeBump.tx.innerTx.signatures.len: 1'));
+  t.true(txrep.includes('feeBump.signatures.len: 1'));
+  t.true(toTransaction(txrep, Networks.TESTNET) instanceof FeeBumpTransaction);
 });
