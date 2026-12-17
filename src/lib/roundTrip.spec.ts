@@ -7,6 +7,7 @@ import {
   Memo,
   Networks,
   Operation,
+  StrKey,
   Transaction,
   TransactionBuilder
 } from '@stellar/stellar-sdk';
@@ -72,4 +73,33 @@ test('homeDomain and dataName with special characters survive a round trip', t =
       })
     ])
   );
+});
+
+test('signed payload signer survives a round trip', t => {
+  const payload = Buffer.concat([
+    Keypair.random().rawPublicKey(),
+    Buffer.from([0, 0, 0, 4]),
+    Buffer.from('abcd')
+  ]);
+  const key = StrKey.encodeSignedPayload(payload);
+  const txrep = roundTrip(
+    t,
+    build([
+      Operation.setOptions({
+        signer: { ed25519SignedPayload: key, weight: 3 }
+      })
+    ])
+  );
+  t.true(txrep.includes(`setOptionsOp.signer.key: ${key}`));
+});
+
+test('unknown signer key type is rejected', t => {
+  const txrep = toTxrep(
+    build([
+      Operation.setOptions({
+        signer: { ed25519PublicKey: Keypair.random().publicKey(), weight: 1 }
+      })
+    ])
+  ).replace(/signer\.key: G\w+/, 'signer.key: MAAAA');
+  t.throws(() => toTransaction(txrep, Networks.TESTNET), /Unsupported signer/);
 });

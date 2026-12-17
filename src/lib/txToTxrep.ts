@@ -258,6 +258,13 @@ function addSigner(signer: Signer, addBodyLine: LineAdder) {
         'signer.key',
         StrKey.encodeSha256Hash((signer as Signer.Sha256Hash).sha256Hash)
       );
+    } else if ((signer as Signer.Ed25519SignedPayload).ed25519SignedPayload) {
+      addBodyLine(
+        'signer.key',
+        (signer as Signer.Ed25519SignedPayload).ed25519SignedPayload
+      );
+    } else {
+      throw new Error('Unsupported signer key');
     }
     addBodyLine('signer.weight', signer.weight);
   }

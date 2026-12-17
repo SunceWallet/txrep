@@ -363,6 +363,14 @@ function toSetOptions(op: SetOptionsOp = {}, source: string) {
           weight: signer.weight
         };
         break;
+      case 'P':
+        signerOptions = {
+          ed25519SignedPayload: signer.key,
+          weight: signer.weight
+        };
+        break;
+      default:
+        throw new Error(`Unsupported signer key: ${signer.key}`);
     }
   }
 
