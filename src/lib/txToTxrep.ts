@@ -5,6 +5,7 @@ import {
   Memo,
   Operation,
   Signer,
+  SignerKey,
   StrKey,
   Transaction,
   xdr
@@ -22,7 +23,7 @@ export function toTxrep(transaction: Transaction | FeeBumpTransaction) {
     addLine('tx.sourceAccount', transaction.source, lines);
     addLine('tx.fee', transaction.fee, lines);
     addLine('tx.seqNum', transaction.sequence, lines);
-    addTimeBounds(transaction.timeBounds, lines);
+    addPreconditions(transaction, lines);
     addMemo(transaction.memo, lines);
     addOperations(transaction.operations, lines);
     addLine('tx.ext.v', 0, lines);
@@ -37,6 +38,50 @@ function addLine(key: string, value: any, lines: string[]) {
   if (value !== undefined) {
     lines.push(`${key}: ${value}`);
   }
+}
+
+function addPreconditions(transaction: Transaction, lines: string[]) {
+  const envelope = transaction.toEnvelope();
+  const cond =
+    envelope.switch() === xdr.EnvelopeType.envelopeTypeTx()
+      ? envelope
+          .v1()
+          .tx()
+          .cond()
+      : undefined;
+  if (!cond || cond.switch() !== xdr.PreconditionType.precondV2()) {
+    // keep the pre-protocol-19 form, which every txrep reader understands
+    addTimeBounds(transaction.timeBounds, lines);
+    return;
+  }
+
+  const v2 = cond.v2();
+  const add = (k: string, v: any) => addLine(`tx.cond.v2.${k}`, v, lines);
+  addLine('tx.cond.type', 'PRECOND_V2', lines);
+  const timeBounds = v2.timeBounds();
+  add('timeBounds._present', !!timeBounds);
+  if (timeBounds) {
+    add('timeBounds.minTime', timeBounds.minTime().toString());
+    add('timeBounds.maxTime', timeBounds.maxTime().toString());
+  }
+  const ledgerBounds = v2.ledgerBounds();
+  add('ledgerBounds._present', !!ledgerBounds);
+  if (ledgerBounds) {
+    add('ledgerBounds.minLedger', ledgerBounds.minLedger());
+    add('ledgerBounds.maxLedger', ledgerBounds.maxLedger());
+  }
+  const minSeqNum = v2.minSeqNum();
+  add('minSeqNum._present', !!minSeqNum);
+  if (minSeqNum) {
+    add('minSeqNum', minSeqNum.toString());
+  }
+  add('minSeqAge', v2.minSeqAge().toString());
+  add('minSeqLedgerGap', v2.minSeqLedgerGap());
+  const extraSigners = v2.extraSigners();
+  add('extraSigners.len', extraSigners.length);
+  extraSigners.forEach((signer, i) => {
+    add(`extraSigners[${i}]`, SignerKey.encodeSignerKey(signer));
+  });
 }
 
 function addTimeBounds(

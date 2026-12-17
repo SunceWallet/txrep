@@ -10,7 +10,8 @@ import {
   Operation,
   StrKey,
   Transaction,
-  TransactionBuilder
+  TransactionBuilder,
+  xdr
 } from '@stellar/stellar-sdk';
 import { toTxrep } from './txToTxrep';
 import { toTransaction } from './txrepToTx';
@@ -121,4 +122,48 @@ test('liquidity pool share trustline survives a round trip', t => {
     )
   );
   t.false(/changeTrustOp\.line: /.test(txrep));
+});
+
+test('v2 preconditions survive a round trip', t => {
+  const extraSigner = Keypair.random().publicKey();
+  const txrep = roundTrip(
+    t,
+    build([bump()], {
+      timebounds: { minTime: 10, maxTime: 2000000000 },
+      ledgerbounds: { minLedger: 5, maxLedger: 100 },
+      minAccountSequence: '7',
+      minAccountSequenceAge: 60 as any,
+      minAccountSequenceLedgerGap: 3,
+      extraSigners: [extraSigner]
+    })
+  );
+  t.true(txrep.includes('tx.cond.type: PRECOND_V2'));
+  t.true(txrep.includes('tx.cond.v2.minSeqNum: 7'));
+  t.true(txrep.includes(`tx.cond.v2.extraSigners[0]: ${extraSigner}`));
+});
+
+test('v2 preconditions without optional fields survive a round trip', t => {
+  roundTrip(t, build([bump()], { minAccountSequenceLedgerGap: 1 }));
+});
+
+test('transaction without time bounds survives a round trip', t => {
+  const builder = new TransactionBuilder(new Account(source, '1'), {
+    fee: '100',
+    networkPassphrase: Networks.TESTNET
+  })
+    .addOperation(bump())
+    .setTimeout(0);
+  const envelope = builder.build().toEnvelope();
+  envelope
+    .v1()
+    .tx()
+    .cond(xdr.Preconditions.precondNone());
+  const txrep = roundTrip(t, new Transaction(envelope, Networks.TESTNET));
+  t.true(txrep.includes('tx.timeBounds._present: false'));
+});
+
+test('time bounds keep the legacy txrep form', t => {
+  const txrep = roundTrip(t, build([bump()]));
+  t.true(txrep.includes('tx.timeBounds._present: true'));
+  t.false(txrep.includes('tx.cond'));
 });

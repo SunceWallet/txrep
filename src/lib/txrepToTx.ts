@@ -5,6 +5,7 @@ import {
   LiquidityPoolAsset,
   Memo,
   Operation,
+  SignerKey,
   SignerOptions,
   StrKey,
   TimeoutInfinite,
@@ -29,14 +30,12 @@ export function toTransaction(
   const opts = {
     memo: toMemo(obj.tx.memo),
     fee: '0',
-    timebounds: toTimebounds(obj.tx.timeBounds),
     networkPassphrase
   };
-  const builder = new TransactionBuilder(account, opts);
-
-  if (!opts.timebounds) {
-    builder.setTimeout(TimeoutInfinite);
-  }
+  // the builder insists on time bounds; the real preconditions are set below
+  const builder = new TransactionBuilder(account, opts).setTimeout(
+    TimeoutInfinite
+  );
 
   for (const operation of obj.tx.operations) {
     builder.addOperation(toOperation(operation));
@@ -45,6 +44,7 @@ export function toTransaction(
   // TransactionBuilder takes a per-operation fee. Txrep supplies the total.
   const envelope = builder.build().toEnvelope();
   envelope.v1().tx().fee(fee);
+  envelope.v1().tx().cond(toPreconditions(obj.tx));
   const transaction = new Transaction(envelope, networkPassphrase);
 
   if (obj.signatures) {
@@ -525,13 +525,58 @@ function toMemo(memo: any) {
   }
 }
 
-function toTimebounds(timeBounds) {
-  if (!timeBounds) {
-    return undefined;
+function toPreconditions(tx: any): xdr.Preconditions {
+  // txrep from before protocol 19 has tx.timeBounds instead of tx.cond
+  const cond = tx.cond || {
+    type: tx.timeBounds ? 'PRECOND_TIME' : 'PRECOND_NONE',
+    timeBounds: tx.timeBounds
+  };
+  switch (cond.type) {
+    case 'PRECOND_NONE':
+      return xdr.Preconditions.precondNone();
+    case 'PRECOND_TIME':
+      return xdr.Preconditions.precondTime(toTimeBounds(cond.timeBounds));
+    case 'PRECOND_V2': {
+      const v2 = cond.v2 || {};
+      const ledgerBounds = v2.ledgerBounds;
+      return xdr.Preconditions.precondV2(
+        new xdr.PreconditionsV2({
+          timeBounds: v2.timeBounds ? toTimeBounds(v2.timeBounds) : null,
+          ledgerBounds: ledgerBounds
+            ? new xdr.LedgerBounds({
+                minLedger: toUint32(ledgerBounds.minLedger),
+                maxLedger: toUint32(ledgerBounds.maxLedger)
+              })
+            : null,
+          minSeqNum:
+            v2.minSeqNum === undefined
+              ? null
+              : xdr.Int64.fromString(v2.minSeqNum),
+          minSeqAge: xdr.Uint64.fromString(v2.minSeqAge || '0'),
+          minSeqLedgerGap: toUint32(v2.minSeqLedgerGap),
+          extraSigners: (v2.extraSigners || []).map(key =>
+            SignerKey.decodeAddress(key)
+          )
+        })
+      );
+    }
+    default:
+      throw new Error(`Unsupported precondition type: ${cond.type}`);
   }
+}
 
-  const { minTime, maxTime } = timeBounds;
-  return { minTime, maxTime };
+function toTimeBounds({ minTime = '0', maxTime = '0' } = {}) {
+  return new xdr.TimeBounds({
+    minTime: xdr.Uint64.fromString(minTime),
+    maxTime: xdr.Uint64.fromString(maxTime)
+  });
+}
+
+function toUint32(value: string = '0'): number {
+  if (!/^\d+$/.test(value) || Number(value) > 0xffffffff) {
+    throw new Error(`Invalid uint32: ${value}`);
+  }
+  return Number(value);
 }
 
 function toAmount(amount: string) {
