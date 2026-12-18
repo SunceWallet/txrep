@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 3.0.0 (@suncewallet/txrep, 2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* `toTransaction` now returns `Transaction | FeeBumpTransaction`. TypeScript callers that use `Transaction`-only members such as `operations` need to narrow the result first. ([9ab2901](https://github.com/SunceWallet/txrep/commit/9ab2901))
+
+
+### Features
+
+* support fee-bump transactions: `toTxrep` writes the SEP-11 fee-bump envelope (`feeBump.tx.*`, `feeBump.tx.innerTx.*`, `feeBump.signatures`) and `toTransaction` parses it back ([9ab2901](https://github.com/SunceWallet/txrep/commit/9ab2901))
+
+
+### Bug Fixes
+
+* reject prototype paths such as `tx.__proto__.x` when parsing txrep ([d0c3eea](https://github.com/SunceWallet/txrep/commit/d0c3eea))
+* keep the allowTrust `authorize` value (0/1/2) when parsing txrep ([ab1a818](https://github.com/SunceWallet/txrep/commit/ab1a818))
+* escape strings as SEP-11 requires, so memo text, homeDomain and dataName round-trip exactly ([858f95d](https://github.com/SunceWallet/txrep/commit/858f95d))
+* support ed25519 signed payload signers ([1a4c690](https://github.com/SunceWallet/txrep/commit/1a4c690))
+* support liquidity pool share trustlines in changeTrust ([afc4522](https://github.com/SunceWallet/txrep/commit/afc4522))
+* keep v2 preconditions (ledger bounds, min sequence, age and ledger gap, extra signers) in both directions ([7c189c3](https://github.com/SunceWallet/txrep/commit/7c189c3))
+
+
+
 ## 2.0.0 (@suncewallet/txrep, 2026-12-17)
 
 
